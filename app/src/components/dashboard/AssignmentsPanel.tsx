@@ -26,6 +26,12 @@ export function AssignmentsPanel({
     const [newAssignmentDueDate, setNewAssignmentDueDate] = useState<string>('');
     const [isAddingAssignment, setIsAddingAssignment] = useState<boolean>(false);
 
+    const [editingAssignmentId, setEditingAssignmentId] = useState<string | null>(null);
+    const [editAssignmentTitle, setEditAssignmentTitle] = useState<string>('');
+    const [editAssignmentSubjectId, setEditAssignmentSubjectId] = useState<string>('');
+    const [editAssignmentDueDate, setEditAssignmentDueDate] = useState<string>('');
+
+
     const handleAddAssignment = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         if (!newAssignmentTitle.trim()) return;
@@ -61,6 +67,24 @@ export function AssignmentsPanel({
             await deleteAssignment(id);
         } catch (err) {
             console.error('Failed to delete assignment:', err);
+        }
+    };
+
+    const handleSaveAssignmentEdit = async (id: string) => {
+        if (!editAssignmentTitle.trim()) {
+            setEditingAssignmentId(null);
+            return;
+        }
+        try {
+            const dueDateISO = editAssignmentDueDate ? new Date(editAssignmentDueDate).toISOString() : null;
+            await updateAssignment(id, { 
+                title: editAssignmentTitle, 
+                subject_id: editAssignmentSubjectId || null, 
+                due_date: dueDateISO 
+            });
+            setEditingAssignmentId(null);
+        } catch (err) {
+            console.error('Failed to update assignment:', err);
         }
     };
 
@@ -120,37 +144,90 @@ export function AssignmentsPanel({
                         {assignments.map((assignment) => {
                             const subject = subjects.find((s) => s.id === assignment.subject_id);
                             const isCompleted = assignment.status === 'completed';
+                            const isEditing = editingAssignmentId === assignment.id;
+
                             return (
-                                <li key={assignment.id} className="bg-slate-950/80 border border-slate-850 rounded px-3 py-2.5 text-sm flex justify-between items-center gap-3">
-                                    <div className="flex items-center gap-3 min-w-0">
-                                        <input
-                                            type="checkbox"
-                                            checked={isCompleted}
-                                            onChange={() => handleToggleAssignmentStatus(assignment.id, assignment.status)}
-                                            className="w-4 h-4 rounded border-slate-800 text-indigo-600 focus:ring-indigo-500 bg-slate-900 cursor-pointer shrink-0"
-                                        />
-                                        <div className="flex flex-col gap-0.5 min-w-0">
-                                            <span className={`font-medium transition-all truncate ${isCompleted ? 'line-through text-slate-505' : 'text-slate-200'}`}>
-                                                {assignment.title}
-                                            </span>
-                                            {subject && (
-                                                <span className="text-xs text-indigo-400 font-semibold truncate">{subject.name}</span>
-                                            )}
+                                <li key={assignment.id} className="bg-slate-950/80 border border-slate-850 rounded px-3 py-2.5 text-sm flex flex-col gap-2">
+                                    {isEditing ? (
+                                        <div className="flex flex-col gap-2 w-full">
+                                            <input
+                                                type="text"
+                                                value={editAssignmentTitle}
+                                                onChange={(e) => setEditAssignmentTitle(e.target.value)}
+                                                className="w-full bg-slate-900 border border-indigo-500/50 rounded px-2 py-1 text-slate-100 focus:outline-none focus:border-indigo-500 text-sm"
+                                                autoFocus
+                                            />
+                                            <div className="flex gap-2">
+                                                <select
+                                                    value={editAssignmentSubjectId}
+                                                    onChange={(e) => setEditAssignmentSubjectId(e.target.value)}
+                                                    className="flex-1 bg-slate-900 border border-indigo-500/50 rounded px-2 py-1 text-slate-100 focus:outline-none focus:border-indigo-500 text-sm cursor-pointer"
+                                                >
+                                                    <option value="">No Subject</option>
+                                                    {subjects.map((sub) => (
+                                                        <option key={sub.id} value={sub.id}>
+                                                            {sub.name}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                                <input
+                                                    type="date"
+                                                    value={editAssignmentDueDate}
+                                                    onChange={(e) => setEditAssignmentDueDate(e.target.value)}
+                                                    className="w-32 bg-slate-900 border border-indigo-500/50 rounded px-2 py-1 text-slate-100 focus:outline-none focus:border-indigo-500 text-sm"
+                                                />
+                                            </div>
+                                            <div className="flex justify-end gap-2 mt-1">
+                                                <button onClick={() => setEditingAssignmentId(null)} className="text-xs text-slate-400 hover:text-slate-300 font-medium px-2 py-1 cursor-pointer">Cancel</button>
+                                                <button onClick={() => handleSaveAssignmentEdit(assignment.id)} className="text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-3 py-1 rounded cursor-pointer">Save</button>
+                                            </div>
                                         </div>
-                                    </div>
-                                    <div className="flex items-center gap-3 shrink-0">
-                                        {assignment.due_date && (
-                                            <span className="text-xs text-slate-400 bg-slate-900 border border-slate-850/60 px-2 py-1 rounded">
-                                                {new Date(assignment.due_date).toLocaleDateString()}
-                                            </span>
-                                        )}
-                                        <button
-                                            onClick={() => handleDeleteAssignment(assignment.id)}
-                                            className="text-xs text-rose-400 hover:text-rose-350 font-medium p-1 transition-colors cursor-pointer"
-                                        >
-                                            Delete
-                                        </button>
-                                    </div>
+                                    ) : (
+                                        <div className="flex justify-between items-center gap-3">
+                                            <div className="flex items-center gap-3 min-w-0">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={isCompleted}
+                                                    onChange={() => handleToggleAssignmentStatus(assignment.id, assignment.status)}
+                                                    className="w-4 h-4 rounded border-slate-800 text-indigo-600 focus:ring-indigo-500 bg-slate-900 cursor-pointer shrink-0"
+                                                />
+                                                <div className="flex flex-col gap-0.5 min-w-0">
+                                                    <span className={`font-medium transition-all truncate ${isCompleted ? 'line-through text-slate-505' : 'text-slate-200'}`}>
+                                                        {assignment.title}
+                                                    </span>
+                                                    {subject && (
+                                                        <span className="text-xs text-indigo-400 font-semibold truncate">{subject.name}</span>
+                                                    )}
+                                                </div>
+                                            </div>
+                                            <div className="flex items-center gap-3 shrink-0">
+                                                {assignment.due_date && (
+                                                    <span className="text-xs text-slate-400 bg-slate-900 border border-slate-850/60 px-2 py-1 rounded">
+                                                        {new Date(assignment.due_date).toLocaleDateString()}
+                                                    </span>
+                                                )}
+                                                <div className="flex flex-col gap-1 items-end">
+                                                    <button
+                                                        onClick={() => {
+                                                            setEditingAssignmentId(assignment.id);
+                                                            setEditAssignmentTitle(assignment.title);
+                                                            setEditAssignmentSubjectId(assignment.subject_id || '');
+                                                            setEditAssignmentDueDate(assignment.due_date ? assignment.due_date.substring(0, 10) : '');
+                                                        }}
+                                                        className="text-xs text-indigo-400 hover:text-indigo-300 font-medium transition-colors cursor-pointer"
+                                                    >
+                                                        Edit
+                                                    </button>
+                                                    <button
+                                                        onClick={() => handleDeleteAssignment(assignment.id)}
+                                                        className="text-xs text-rose-400 hover:text-rose-350 font-medium transition-colors cursor-pointer"
+                                                    >
+                                                        Delete
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
                                 </li>
                             );
                         })}
