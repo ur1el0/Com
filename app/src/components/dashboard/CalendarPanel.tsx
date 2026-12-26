@@ -7,11 +7,14 @@ interface CalendarPanelProps {
 }
 
 export function CalendarPanel({ assignments }: CalendarPanelProps) {
-    const { events, addEvent, deleteEvent } = useEvents();
+    const { events, addEvent, updateEvent, deleteEvent } = useEvents();
 
     const [newEventTitle, setNewEventTitle] = useState<string>('');
     const [isAddingEvent, setIsAddingEvent] = useState<boolean>(false);
 
+    const [editingEventId, setEditingEventId] = useState<string | null>(null)
+    const [editEventTitle, setEditEventTitle] = useState<string>('')
+    const [editEventError, setEditEventError] = useState<string | null>(null)
     const [calendarDate, setCalendarDate] = useState<Date>(new Date());
     const [selectedDate, setSelectedDate] = useState<Date>(new Date());
 
@@ -32,6 +35,25 @@ export function CalendarPanel({ assignments }: CalendarPanelProps) {
             console.error('Failed to add event:', err);
         } finally {
             setIsAddingEvent(false);
+        }
+    };
+
+    const handleSaveEventEdit = async (id: string) => {
+        const trimmedTitle = editEventTitle.trim();
+        if (!trimmedTitle) {
+            setEditingEventId(null);
+            setEditEventError(null);
+            return;
+        }
+        setEditEventError(null);
+        try {
+            await updateEvent(id, {
+                title: trimmedTitle,
+            });
+            setEditingEventId(null);
+        } catch (err) {
+            console.error('Failed to update event:', err);
+            setEditEventError('Could not save changes. Please try again.');
         }
     };
 
@@ -127,20 +149,57 @@ export function CalendarPanel({ assignments }: CalendarPanelProps) {
 
                 {getItemsForDate(selectedDate.getDate()).hasItems ? (
                     <div className="flex flex-col gap-2 max-h-48 overflow-y-auto pr-1 mb-3">
-                        {getItemsForDate(selectedDate.getDate()).events.map((event) => (
-                            <div key={event.id} className="flex justify-between items-center gap-2 text-sm w-full bg-slate-900/40 px-2.5 py-1.5 rounded border border-slate-850/60">
-                                <div className="flex items-center gap-2 min-w-0">
-                                    <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></div>
-                                    <span className="text-slate-300 truncate">{event.title}</span>
+                        {getItemsForDate(selectedDate.getDate()).events.map((event) => {
+                            const isEditing = editingEventId === event.id;
+                            
+                            return (
+                                <div key={event.id} className="flex flex-col gap-2 text-sm w-full bg-slate-900/40 px-2.5 py-1.5 rounded border border-slate-850/60">
+                                    {isEditing ? (
+                                        <div className="flex flex-col gap-2 w-full">
+                                            <input
+                                                type="text"
+                                                value={editEventTitle}
+                                                onChange={(e) => setEditEventTitle(e.target.value)}
+                                                className="w-full bg-slate-950 border border-emerald-500/50 rounded px-2 py-1 text-slate-100 focus:outline-none focus:border-emerald-500 text-sm"
+                                                autoFocus
+                                            />
+                                            {editEventError && (
+                                                <p role="alert" className="text-xs text-rose-400">{editEventError}</p>
+                                            )}
+                                            <div className="flex justify-end gap-2 mt-1">
+                                                <button onClick={() => { setEditingEventId(null); setEditEventError(null); }} className="text-xs text-slate-400 hover:text-slate-300 font-medium px-2 py-1 cursor-pointer">Cancel</button>
+                                                <button onClick={() => handleSaveEventEdit(event.id)} className="text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-medium px-3 py-1 rounded cursor-pointer">Save</button>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <div className="flex justify-between items-center gap-2">
+                                            <div className="flex items-center gap-2 min-w-0">
+                                                <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></div>
+                                                <span className="text-slate-300 truncate">{event.title}</span>
+                                            </div>
+                                            <div className="flex items-center gap-1 shrink-0">
+                                                <button
+                                                    onClick={() => {
+                                                        setEditingEventId(event.id);
+                                                        setEditEventTitle(event.title);
+                                                        setEditEventError(null);
+                                                    }}
+                                                    className="text-xs text-emerald-400 hover:text-emerald-300 font-medium px-1 py-0.5 rounded transition-colors cursor-pointer shrink-0"
+                                                >
+                                                    Edit
+                                                </button>
+                                                <button
+                                                    onClick={() => handleDeleteEvent(event.id)}
+                                                    className="text-xs text-rose-400 hover:text-rose-350 font-medium px-1 py-0.5 rounded transition-colors cursor-pointer shrink-0"
+                                                >
+                                                    Delete
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
-                                <button
-                                    onClick={() => handleDeleteEvent(event.id)}
-                                    className="text-xs text-rose-400 hover:text-rose-350 font-medium px-2 py-0.5 rounded transition-colors cursor-pointer shrink-0"
-                                >
-                                    Delete
-                                </button>
-                            </div>
-                        ))}
+                            );
+                        })}
                         {getItemsForDate(selectedDate.getDate()).assignments.map((assignment) => (
                             <div key={assignment.id} className="flex justify-between items-center gap-2 text-sm w-full bg-slate-900/40 px-2.5 py-1.5 rounded border border-slate-850/60">
                                 <div className="flex items-center gap-2 min-w-0">
